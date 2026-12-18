@@ -17,8 +17,10 @@
 #define LOG_NDEBUG 1
 #define LOG_TAG "ICU"
 
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <libgen.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
@@ -955,23 +957,11 @@ struct ICURegistration {
         abort();
     }
 
-    /*std::string dataPath = getTzDataOverridePath();
-
-    // Map in optional TZ data files.
-    struct stat sb;
-    if (stat(dataPath.c_str(), &sb) == 0) {
-        ALOGD("Timezone override file found: %s", dataPath.c_str());
-        if ((icu_datamap_from_data_ = IcuDataMap::Create(dataPath)) == nullptr) {
-            ALOGW("TZ override file %s exists but could not be loaded. Skipping.", dataPath.c_str());
-        }
-    } else {
-        ALOGV("No timezone override file found: %s", dataPath.c_str());
-    }
-
-    // Use the ICU data files that shipped with the device for everything else.
-    if ((icu_datamap_from_system_ = IcuDataMap::Create(getSystemPath())) == nullptr) {
+    // As on Android, ICU4C and android_icu4j share one data file, the one of the i18n module:
+    // $ANDROID_I18N_ROOT/etc/icu/icudtXXl.dat (android.icu.platform.AndroidDataFiles reads it for ICU4J).
+    if ((icu_datamap_from_system_ = IcuDataMap::Create(getI18nModuleIcuDataPath())) == nullptr) {
         abort();
-    }*/
+    }
 
     // Failures to find the ICU data tend to be somewhat obscure because ICU loads its data on first
     // use, which can be anywhere. Force initialization up front so we can report a nice clear error
@@ -1014,6 +1004,26 @@ struct ICURegistration {
     dataPath += "/misc/zoneinfo/current/icu/icu_tzdata.dat";
 
     return dataPath;
+  }
+
+  // The i18n module is $ANDROID_I18N_ROOT. Unset, it is the "i18n" directory next to libicuuc (installed with
+  // art); the variable is then set to it, so that android_icu4j finds the same file.
+  static std::string getI18nModuleIcuDataPath() {
+    const char* i18nRoot = getenv("ANDROID_I18N_ROOT");
+    std::string root;
+    if (i18nRoot != NULL) {
+      root = i18nRoot;
+    } else {
+      Dl_info info;
+      if (dladdr(reinterpret_cast<const void*>(&u_init), &info) == 0 || info.dli_fname == NULL) {
+        ALOGE("Couldn't find the directory of libicuuc");
+        abort();
+      }
+      std::string libicuuc(info.dli_fname);
+      root = std::string(dirname(&libicuuc[0])) + "/i18n";
+      setenv("ANDROID_I18N_ROOT", root.c_str(), 0);
+    }
+    return root + "/etc/icu/" U_ICUDATA_NAME ".dat";
   }
 
   static std::string getSystemPath() {

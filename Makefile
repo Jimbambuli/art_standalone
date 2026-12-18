@@ -53,7 +53,7 @@ WITHOUT_LIBCOMPILER_RT := true
 
 default: ____art_all
 
-____art_all: dalvikvm art dex2oat libjavacore libcore libopenjdk libopenjdkjvm core-libart-hostdex core-oj-hostdex apachehttp-hostdex apache-xml-hostdex hamcrest-hostdex core-junit-hostdex junit-runner-hostdex bouncycastle-hostdex wolfssljni-hostdex okhttp-hostdex libandroidfw art-standalone.pc
+____art_all: dalvikvm art dex2oat libjavacore libicu libcore libopenjdk libopenjdkjvm core-libart-hostdex core-oj-hostdex apachehttp-hostdex apache-xml-hostdex hamcrest-hostdex core-junit-hostdex junit-runner-hostdex bouncycastle-hostdex wolfssljni-hostdex okhttp-hostdex libandroidfw art-standalone.pc
 
 art-standalone.pc: art-standalone.pc.in
 	sed -e 's|@prefix@|$(____PREFIX)|g' \
@@ -90,6 +90,15 @@ install:
 	                                       $(____TOPDIR)/out/host/linux-x86/lib64/libunwind.so \
 	                                       $(____TOPDIR)/out/host/linux-x86/lib64/libutils.so \
 	                                       $(____TOPDIR)/out/host/linux-x86/lib64/libziparchive.so
+#
+# ICU4C of external/icu, as in Android's i18n module: the public native ICU libraries of the apps (versioned sonames,
+# see external/icu/icu4c/Android.mk) and the data file it shares with android_icu4j (libcore_icu_ICU.cpp).
+# bionic_translation's linker gives the apps these libraries for the names Android uses (art_standalone.cfg).
+	install -D $(____TOPDIR)/out/host/linux-x86/lib64/libicuuc.so $(____INSTALL_LIBDIR)/art/libicuuc.so.76
+	install -D $(____TOPDIR)/out/host/linux-x86/lib64/libicui18n.so $(____INSTALL_LIBDIR)/art/libicui18n.so.76
+	install -D $(____TOPDIR)/out/host/linux-x86/lib64/libicu.so $(____INSTALL_LIBDIR)/art/libicu.so.76
+	install -Dm644 $(____TOPDIR)/external/icu/icu4c/source/stubdata/icudt76l.dat $(____INSTALL_LIBDIR)/art/i18n/etc/icu/icudt76l.dat
+	install -Dm644 -t $(____PREFIX)/share/bionic_translation/cfg.d $(____TOPDIR)/external/icu/art_standalone.cfg
 #
 # note: `test -f` should install the 32bit binary when it's not a symlink to the 64 bit one
 	test -f $(____dalvikvm_bin_32) && install -Dt $(____INSTALL_BINDIR) $(____dalvikvm_bin_32) || true
