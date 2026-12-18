@@ -98,6 +98,9 @@ install:
 	install -D $(____TOPDIR)/out/host/linux-x86/lib64/libicui18n.so $(____INSTALL_LIBDIR)/art/libicui18n.so.76
 	install -D $(____TOPDIR)/out/host/linux-x86/lib64/libicu.so $(____INSTALL_LIBDIR)/art/libicu.so.76
 	install -Dm644 $(____TOPDIR)/external/icu/icu4c/source/stubdata/icudt76l.dat $(____INSTALL_LIBDIR)/art/i18n/etc/icu/icudt76l.dat
+# the ICU files of Android's time zone module, which icudt76l.dat leaves out (system/timezone, tzdata 2025b)
+	install -Dm644 -t $(____INSTALL_LIBDIR)/art/tzdata/etc/tz/versioned/9/icu $(____TOPDIR)/system/timezone/output_data/icu_overlay/*.res
+	install -Dm644 $(____TOPDIR)/system/timezone/output_data/version/tz_version $(____INSTALL_LIBDIR)/art/tzdata/etc/tz/versioned/9/tz_version
 	install -Dm644 -t $(____PREFIX)/share/bionic_translation/cfg.d $(____TOPDIR)/external/icu/art_standalone.cfg
 #
 # note: `test -f` should install the 32bit binary when it's not a symlink to the 64 bit one
