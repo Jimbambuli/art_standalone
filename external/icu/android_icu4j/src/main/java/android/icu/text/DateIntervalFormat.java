@@ -14,6 +14,7 @@ import java.io.ObjectInputStream;
 import java.text.AttributedCharacterIterator;
 import java.text.FieldPosition;
 import java.text.ParsePosition;
+import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -25,6 +26,7 @@ import android.icu.impl.FormattedValueFieldPositionIteratorImpl;
 import android.icu.impl.ICUCache;
 import android.icu.impl.ICUData;
 import android.icu.impl.ICUResourceBundle;
+import android.icu.impl.JavaTimeConverters;
 import android.icu.impl.SimpleCache;
 import android.icu.impl.SimpleFormatterImpl;
 import android.icu.impl.Utility;
@@ -870,6 +872,34 @@ public class DateIntervalFormat extends UFormat {
     }
 
     /**
+     * Format two {@link Temporal}s to produce a string.
+     *
+     * @param fromTemporal      temporal set to the start of the interval
+     *                          to be formatted into a string
+     * @param toTemporal        temporal set to the end of the interval
+     *                          to be formatted into a string
+     * @param appendTo          Output parameter to receive result.
+     *                          Result is appended to existing contents.
+     * @param pos               On input: an alignment field, if desired.
+     *                          On output: the offsets of the alignment field.
+     *                          There may be multiple instances of a given field type
+     *                          in an interval format; in this case the fieldPosition
+     *                          offsets refer to the first instance.
+     * @return                  Reference to 'appendTo' parameter.
+     * @throws    IllegalArgumentException  if the two calendars are not equivalent.
+     *
+     * @hide draft / provisional / internal are hidden on Android
+     */
+    public final StringBuffer format(Temporal fromTemporal,
+            Temporal toTemporal,
+            StringBuffer appendTo,
+            FieldPosition pos) {
+        Calendar fromCalendar = JavaTimeConverters.temporalToCalendar(fromTemporal);
+        Calendar toCalendar = JavaTimeConverters.temporalToCalendar(toTemporal);
+        return formatImpl(fromCalendar, toCalendar, appendTo, pos, null, null);
+    }
+
+    /**
      * Format 2 Calendars to produce a FormattedDateInterval.
      *
      * The FormattedDateInterval exposes field information about the formatted string.
@@ -892,6 +922,25 @@ public class DateIntervalFormat extends UFormat {
             FormattedValueFieldPositionIteratorImpl.sort(attributes);
         }
         return new FormattedDateInterval(sb, attributes);
+    }
+
+    /**
+     * Format two {@link Temporal}s to produce a FormattedDateInterval.
+     *
+     * The FormattedDateInterval exposes field information about the formatted string.
+     *
+     * @param fromTemporal      temporal set to the start of the interval
+     *                          to be formatted into a string
+     * @param toTemporal        temporal set to the end of the interval
+     *                          to be formatted into a string
+     * @return                  A FormattedDateInterval containing the format result.
+     *
+     * @hide draft / provisional / internal are hidden on Android
+     */
+    public FormattedDateInterval formatToValue(Temporal fromTemporal, Temporal toTemporal) {
+        Calendar fromCalendar = JavaTimeConverters.temporalToCalendar(fromTemporal);
+        Calendar toCalendar = JavaTimeConverters.temporalToCalendar(toTemporal);
+        return formatToValue(fromCalendar, toCalendar);
     }
 
     private synchronized StringBuffer formatImpl(Calendar fromCalendar,
@@ -1158,7 +1207,7 @@ public class DateIntervalFormat extends UFormat {
      * @param source    The string to be parsed into an object.
      * @param parse_pos The position to start parsing at. Since no parsing
      *                  is supported, upon return this param is unchanged.
-     * @return          A newly created Formattable* object, or NULL
+     * @return          A newly created {@code Formattable} object, or NULL
      *                  on failure.
      * @deprecated This API is ICU internal only.
      * @hide original deprecated declaration
@@ -2205,7 +2254,7 @@ public class DateIntervalFormat extends UFormat {
      * substitution inside quoted literal text.
      * @param targetString The string to perform the find-replace operation on.
      * @param strToReplace The string to search for and replace in the target string.
-     * @param strToReplaceWith The string to substitute in wherever `stringToReplace` was found.
+     * @param strToReplaceWith The string to substitute in wherever {@code stringToReplace} was found.
      */
     private static String findReplaceInPattern(String targetString,
                                                String strToReplace,
@@ -2281,7 +2330,17 @@ public class DateIntervalFormat extends UFormat {
     private static boolean fieldExistsInSkeleton(int field, String skeleton)
     {
         String fieldChar = DateIntervalInfo.CALENDAR_FIELD_TO_PATTERN_LETTER[field];
-        return ( (skeleton.indexOf(fieldChar) == -1) ? false : true ) ;
+        boolean result = skeleton.contains(fieldChar);
+        if (!result) {
+            if (fieldChar.equals("M")) {
+                // if the caller specified Calendar.MONTH, check the pattern for both M and L
+                result = skeleton.contains("L");
+            } else if (fieldChar.equals("y")) {
+                // if the caller specified Calendar.YEAR, check the pattern for y, Y, u, U, and r
+                result = skeleton.contains("U") || skeleton.contains("Y") || skeleton.contains("u") || skeleton.contains("r");
+            }
+        }
+        return result;
     }
 
 

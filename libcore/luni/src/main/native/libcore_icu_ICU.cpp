@@ -17,8 +17,10 @@
 #define LOG_NDEBUG 1
 #define LOG_TAG "ICU"
 
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <libgen.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
@@ -56,6 +58,7 @@
 #include "unicode/numfmt.h"
 #include "unicode/strenum.h"
 #include "unicode/timezone.h"
+#include "unicode/putil.h"
 #include "unicode/ubrk.h"
 #include "unicode/ucal.h"
 #include "unicode/ucasemap.h"
@@ -955,23 +958,25 @@ struct ICURegistration {
         abort();
     }
 
-    /*std::string dataPath = getTzDataOverridePath();
-
-    // Map in optional TZ data files.
+    // As on Android (libandroidicuinit's IcuRegistration), ICU4C and android_icu4j share the data of the time zone
+    // module, $ANDROID_TZDATA_ROOT/etc/tz/versioned/9/icu (zoneinfo64.res & co., which the i18n module's file leaves
+    // out), and of the i18n module, $ANDROID_I18N_ROOT/etc/icu/icudtXXl.dat; android.icu.platform.AndroidDataFiles
+    // reads the same for ICU4J.
+    std::string tzIcuDataPath = getModuleRoot("ANDROID_TZDATA_ROOT", "tzdata") + "/etc/tz/versioned/9/icu";
     struct stat sb;
-    if (stat(dataPath.c_str(), &sb) == 0) {
-        ALOGD("Timezone override file found: %s", dataPath.c_str());
-        if ((icu_datamap_from_data_ = IcuDataMap::Create(dataPath)) == nullptr) {
-            ALOGW("TZ override file %s exists but could not be loaded. Skipping.", dataPath.c_str());
+    if (stat(tzIcuDataPath.c_str(), &sb) == 0) {
+        u_setTimeZoneFilesDirectory(tzIcuDataPath.c_str(), &status);
+        if (status != U_ZERO_ERROR) {
+            ALOGE("Couldn't initialize ICU (u_setTimeZoneFilesDirectory): %s", u_errorName(status));
+            abort();
         }
     } else {
-        ALOGV("No timezone override file found: %s", dataPath.c_str());
+        ALOGE("No time zone files were found. %s does not exist.", tzIcuDataPath.c_str());
     }
-
-    // Use the ICU data files that shipped with the device for everything else.
-    if ((icu_datamap_from_system_ = IcuDataMap::Create(getSystemPath())) == nullptr) {
+    std::string i18nIcuDataPath = getModuleRoot("ANDROID_I18N_ROOT", "i18n") + "/etc/icu/" U_ICUDATA_NAME ".dat";
+    if ((icu_datamap_from_system_ = IcuDataMap::Create(i18nIcuDataPath)) == nullptr) {
         abort();
-    }*/
+    }
 
     // Failures to find the ICU data tend to be somewhat obscure because ICU loads its data on first
     // use, which can be anywhere. Force initialization up front so we can report a nice clear error
@@ -1014,6 +1019,24 @@ struct ICURegistration {
     dataPath += "/misc/zoneinfo/current/icu/icu_tzdata.dat";
 
     return dataPath;
+  }
+
+  // The root of a module (time zone, i18n) is $ENV. Unset, it is the directory DIR next to libicuuc (installed with
+  // art); the variable is then set to it, so that android_icu4j finds the same files.
+  static std::string getModuleRoot(const char* env, const char* dir) {
+    const char* root = getenv(env);
+    if (root != NULL) {
+      return root;
+    }
+    Dl_info info;
+    if (dladdr(reinterpret_cast<const void*>(&u_init), &info) == 0 || info.dli_fname == NULL) {
+      ALOGE("Couldn't find the directory of libicuuc");
+      abort();
+    }
+    std::string libicuuc(info.dli_fname);
+    std::string path = std::string(dirname(&libicuuc[0])) + "/" + dir;
+    setenv(env, path.c_str(), 0);
+    return path;
   }
 
   static std::string getSystemPath() {

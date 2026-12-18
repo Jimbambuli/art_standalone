@@ -85,9 +85,11 @@ endif
 # ICU4J related rules.
 #
 # We compile android_icu4j along with core-libart because we're implementing parts of core-libart
-# in terms of android_icu4j.
+# in terms of android_icu4j. aconfig/java: the com.android.icu flag names and the annotation that
+# android_icu4j's @FlaggedApi uses (AOSP: icu_aconfig_flags_lib and framework-annotations-lib).
 android_icu4j_root := ../external/icu/android_icu4j/
-android_icu4j_src_files := $(call all-java-files-under,$(android_icu4j_root)/src/main/java)
+android_icu4j_src_files := $(call all-java-files-under,$(android_icu4j_root)/src/main/java) \
+    $(call all-java-files-under,$(android_icu4j_root)/aconfig/java)
 android_icu4j_resource_dirs := $(android_icu4j_root)/resources
 
 #

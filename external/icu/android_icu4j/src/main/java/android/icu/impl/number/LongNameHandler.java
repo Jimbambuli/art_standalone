@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.MissingResourceException;
+import java.util.Set;
 
 import android.icu.impl.CurrencyData;
 import android.icu.impl.ICUData;
@@ -442,6 +443,22 @@ public class LongNameHandler
         // In ICU4J, this method gets a CurrencyData from CurrencyData.provider.
         // TODO(ICU4J): Implement this without going through CurrencyData, like in ICU4C?
         Map<String, String> data = CurrencyData.provider.getInstance(locale, true).getUnitPatterns();
+    	// Entries in the data map are filled in with any CurrencyUnitPatterns data for locale,
+    	// or if there is no CurrencyUnitPatterns data for locale since the patterns all inherited
+    	// from the "other" pattern in root (which is true for many locales in CLDR 46), then only
+    	// the "other" entry has a currency pattern. So now what we do is: For all valid plural keywords
+    	// for the locale, if the corresponding outArray[] entry is bogus, fill it in from the "other"
+    	// entry. 
+        PluralRules prules = PluralRules.forLocale(locale);
+        Set<String> keywords = prules.getKeywords();
+        String otherPattern = data.get("other");
+        if (keywords != null && otherPattern!= null) {
+            for (String keyword: keywords) {
+                if (!keyword.equals("other") && !data.containsKey(keyword)) {
+                    data.put(keyword, otherPattern);
+                }
+            }
+        } 
         for (Map.Entry<String, String> e : data.entrySet()) {
             String pluralKeyword = e.getKey();
             int index = getIndex(pluralKeyword);
@@ -1301,8 +1318,8 @@ public class LongNameHandler
     }
 
     /**
-     * Sets modifiers to a combination of `leadFormats` (one per plural form)
-     * and `trailFormat` appended to each.
+     * Sets modifiers to a combination of {@code leadFormats} (one per plural form)
+     * and {@code trailFormat} appended to each.
      *
      * With a leadFormat of "{0}m" and a trailFormat of "{0}/s", it produces a
      * pattern of "{0}m/s" by inserting each leadFormat pattern into
@@ -1342,9 +1359,9 @@ public class LongNameHandler
     }
 
     /**
-     * Produces a plural-appropriate Modifier for a unit: `quantity` is taken as
+     * Produces a plural-appropriate Modifier for a unit: {@code quantity} is taken as
      * the final smallest unit, while the larger unit values must be provided
-     * via `micros.mixedMeasures`.
+     * via {@code micros.mixedMeasures}.
      *
      * Does not call parent.processQuantity, so cannot get a MicroProps instance
      * that way. Instead, the instance is passed in as a parameter.

@@ -1867,7 +1867,6 @@ public abstract class NumberFormat extends UFormat {
 
         /**
          * Approximately sign. In ICU 70, this was categorized under the generic SIGN field.
-         * @hide draft / provisional / internal are hidden on Android
          */
         public static final Field APPROXIMATELY_SIGN = new Field("approximately sign");
 

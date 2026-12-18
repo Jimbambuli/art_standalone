@@ -76,7 +76,10 @@ $(foreach dir, \
     $(eval $(call include-core-native-dir,$(dir))))
 
 # Extract out the allowed LOCAL_* variables.
-core_c_includes := libcore/include $(LOCAL_C_INCLUDES)
+# ICU4C of external/icu (the version of android_icu4j), not the host's
+core_icu4c_includes := external/icu/icu4c/source/common external/icu/icu4c/source/i18n \
+    external/icu/android_icu4c/include
+core_c_includes := libcore/include $(core_icu4c_includes) $(LOCAL_C_INCLUDES)
 core_shared_libraries := $(LOCAL_SHARED_LIBRARIES)
 core_static_libraries := $(LOCAL_STATIC_LIBRARIES)
 libart_cflags := $(LOCAL_CFLAGS) -Wall -Wextra
@@ -110,14 +113,14 @@ LOCAL_SRC_FILES += $(core_src_files)
 LOCAL_CFLAGS += $(libart_cflags)
 LOCAL_C_INCLUDES += $(core_c_includes)
 LOCAL_CPPFLAGS += $(core_cppflags)
-LOCAL_LDLIBS += -ldl -lpthread -lexpat -lz -licuuc -licui18n
+LOCAL_LDLIBS += -ldl -lpthread -lexpat -lz
 ifeq ($(HOST_OS),linux)
 LOCAL_LDLIBS += -lrt
 endif
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE := libjavacore
 LOCAL_ADDITIONAL_DEPENDENCIES := $(LOCAL_PATH)/NativeCode.mk
-LOCAL_SHARED_LIBRARIES += $(core_shared_libraries) libbase libziparchive
+LOCAL_SHARED_LIBRARIES += $(core_shared_libraries) libbase libziparchive libicuuc libicui18n
 #LOCAL_STATIC_LIBRARIES += $(core_static_libraries)
 LOCAL_MULTILIB := both
 include $(BUILD_HOST_SHARED_LIBRARY)
@@ -143,12 +146,12 @@ LOCAL_SRC_FILES := $(openjdk_core_src_files)
 LOCAL_C_INCLUDES := $(core_c_includes)
 LOCAL_CFLAGS := -D_LARGEFILE64_SOURCE -D_GNU_SOURCE -DLINUX -D__GLIBC__ # Sigh.
 LOCAL_CFLAGS += $(openjdk_cflags)
-LOCAL_SHARED_LIBRARIES := $(core_shared_libraries) libbase
+LOCAL_SHARED_LIBRARIES := $(core_shared_libraries) libbase libicuuc
 LOCAL_SHARED_LIBRARIES += libopenjdkjvm libnativehelper
 LOCAL_STATIC_LIBRARIES := libfdlibm
 #LOCAL_STATIC_LIBRARIES := $(core_static_libraries) libfdlibm
 LOCAL_MODULE_TAGS := optional
-LOCAL_LDLIBS += -ldl -lpthread -lrt -licuuc -lcrypto -lz
+LOCAL_LDLIBS += -ldl -lpthread -lrt -lcrypto -lz
 LOCAL_MODULE := libopenjdk
 LOCAL_NOTICE_FILE := $(LOCAL_PATH)/ojluni/NOTICE
 LOCAL_MULTILIB := both
