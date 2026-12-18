@@ -169,15 +169,28 @@ public class DateTimePatternGenerator implements Freezable<DateTimePatternGenera
 
     private void addICUPatterns(PatternInfo returnInfo, ULocale uLocale) {
         // first load with the ICU patterns
-        for (int i = DateFormat.FULL; i <= DateFormat.SHORT; ++i) {
-            SimpleDateFormat df = (SimpleDateFormat) DateFormat.getDateInstance(i, uLocale);
-            addPattern(df.toPattern(), false, returnInfo);
-            df = (SimpleDateFormat) DateFormat.getTimeInstance(i, uLocale);
-            addPattern(df.toPattern(), false, returnInfo);
+        ICUResourceBundle rb = (ICUResourceBundle) UResourceBundle.getBundleInstance(ICUData.ICU_BASE_NAME, uLocale);
+        String calendarTypeToUse = getCalendarTypeToUse(uLocale);
+        // TODO: See ICU-22867
+        ICUResourceBundle dateTimePatterns = rb.getWithFallback("calendar/" + calendarTypeToUse + "/DateTimePatterns");
+        if (dateTimePatterns.getType() != UResourceBundle.ARRAY || dateTimePatterns.getSize() < 8) {
+            throw new MissingResourceException("Resource in wrong format", "ICUResourceBundle", "calendar/" + calendarTypeToUse + "/DateTimePatterns");
+        }
+        for (int i = 0; i < 8; i++) { // no constants available for the resource indexes
+            String pattern;
+            UResourceBundle patternRes = dateTimePatterns.get(i);
 
-            if (i == DateFormat.SHORT) {
-                consumeShortTimePattern(df.toPattern(), returnInfo);
+            switch (patternRes.getType()) {
+                case UResourceBundle.STRING:
+                    pattern = patternRes.getString();
+                    break;
+                case UResourceBundle.ARRAY:
+                    pattern = patternRes.getString(0);
+                    break;
+                default:
+                    throw new MissingResourceException("Resource in wrong format", "ICUResourceBundle", "calendar/" + calendarTypeToUse + "/DateTimePatterns");
             }
+            addPattern(pattern, false, returnInfo);
         }
     }
 
@@ -264,7 +277,7 @@ public class DateTimePatternGenerator implements Freezable<DateTimePatternGenera
                 // Add pattern with its associated skeleton. Override any duplicate derived from std patterns,
                 // but not a previous availableFormats entry:
                 String formatValue = value.toString();
-                addPatternWithSkeleton(formatValue, formatKey, !isRoot, returnInfo);
+                addPatternWithSkeleton(formatValue, formatKey, true, returnInfo);
             }
         }
     }
@@ -353,7 +366,7 @@ public class DateTimePatternGenerator implements Freezable<DateTimePatternGenera
         //        }
 
         String language = uLocale.getLanguage();
-        String country = uLocale.getCountry();
+        String country = ULocale.getRegionForSupplementalData(uLocale, false);
         
         if (language.isEmpty() || country.isEmpty()) {
             // Note: addLikelySubtags is documented not to throw in Java,
@@ -363,15 +376,6 @@ public class DateTimePatternGenerator implements Freezable<DateTimePatternGenera
             country = max.getCountry();
         }
 
-        String regionOverride = uLocale.getKeywordValue("rg");
-        if (regionOverride != null && !regionOverride.isEmpty()) {
-            // chop off any subdivision codes that may have been included
-            if (regionOverride.length() > 2) {
-                regionOverride = regionOverride.substring(0, 2);
-            }
-            country = regionOverride;
-        }
-        
         if (language.isEmpty()) {
             // Unexpected, but fail gracefully
             language = "und";
@@ -1089,7 +1093,6 @@ public class DateTimePatternGenerator implements Freezable<DateTimePatternGenera
      *              be thrown if out of range.
      * @param dateTimeFormat
      *              the new dateTimeFormat to set for the specified style
-     * @hide draft / provisional / internal are hidden on Android
      */
     public void setDateTimeFormat(int style, String dateTimeFormat) {
         if (style < DateFormat.FULL || style > DateFormat.SHORT) {
@@ -1107,7 +1110,6 @@ public class DateTimePatternGenerator implements Freezable<DateTimePatternGenera
      *              be thrown if out of range.
      * @return
      *              the current dateTimeFormat for the specified style.
-     * @hide draft / provisional / internal are hidden on Android
      */
     public String getDateTimeFormat(int style) {
         if (style < DateFormat.FULL || style > DateFormat.SHORT) {

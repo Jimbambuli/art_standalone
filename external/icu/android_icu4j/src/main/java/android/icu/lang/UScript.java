@@ -880,6 +880,32 @@ public final class UScript {
     /***/
     public static final int NAG_MUNDARI = 199; /* Nagm */
 
+    /***/
+    @android.annotation.FlaggedApi(com.android.icu.Flags.FLAG_ICU_25Q2_API)
+    public static final int ARABIC_NASTALIQ = 200; /* Aran */
+
+    /***/
+    @android.annotation.FlaggedApi(com.android.icu.Flags.FLAG_ICU_25Q2_API)
+    public static final int GARAY = 201; /* Gara */
+    /***/
+    @android.annotation.FlaggedApi(com.android.icu.Flags.FLAG_ICU_25Q2_API)
+    public static final int GURUNG_KHEMA = 202; /* Gukh */
+    /***/
+    @android.annotation.FlaggedApi(com.android.icu.Flags.FLAG_ICU_25Q2_API)
+    public static final int KIRAT_RAI = 203; /* Krai */
+    /***/
+    @android.annotation.FlaggedApi(com.android.icu.Flags.FLAG_ICU_25Q2_API)
+    public static final int OL_ONAL = 204; /* Onao */
+    /***/
+    @android.annotation.FlaggedApi(com.android.icu.Flags.FLAG_ICU_25Q2_API)
+    public static final int SUNUWAR = 205; /* Sunu */
+    /***/
+    @android.annotation.FlaggedApi(com.android.icu.Flags.FLAG_ICU_25Q2_API)
+    public static final int TODHRI = 206; /* Todr */
+    /***/
+    @android.annotation.FlaggedApi(com.android.icu.Flags.FLAG_ICU_25Q2_API)
+    public static final int TULU_TIGALARI = 207; /* Tutg */
+
     /**
      * One more than the highest normal UScript code.
      * The highest value is available via UCharacter.getIntPropertyMaxValue(UProperty.SCRIPT).
@@ -888,7 +914,7 @@ public final class UScript {
      * @hide unsupported on Android
      */
     @Deprecated
-    public static final int CODE_LIMIT   = 200;
+    public static final int CODE_LIMIT   = 208;
 
     private static int[] getCodesFromLocale(ULocale locale) {
         // Multi-script languages, equivalent to the LocaleScript data
@@ -964,7 +990,20 @@ public final class UScript {
      */
     public static final int[] getCode(String nameOrAbbrOrLocale) {
         boolean triedCode = false;
-        if (nameOrAbbrOrLocale.indexOf('_') < 0 && nameOrAbbrOrLocale.indexOf('-') < 0) {
+        int lastSepPos = nameOrAbbrOrLocale.indexOf('_');
+        if (lastSepPos < 0) {
+            lastSepPos = nameOrAbbrOrLocale.indexOf('-');
+        }
+        // Favor interpretation of nameOrAbbrOrLocale as a script alias if either
+        // 1. nameOrAbbrOrLocale does not contain -/_. Handles Han, Mro, Nko, etc.
+        // 2. The last instance of -/_ is at offset 3, and the portion after that is
+        //    longer than 4 characters (i.e. not a script or region code). This handles
+        //    Old_Hungarian, Old_Italic, etc. ("old" is a valid language code)
+        // 3. The last instance of -/_ is at offset 7, and the portion after that is
+        //    3 characters. This handles New_Tai_Lue ("new" is a valid language code).
+        if ( lastSepPos < 0
+                || (lastSepPos == 3 && nameOrAbbrOrLocale.length() > 8)
+                || (lastSepPos == 7 && nameOrAbbrOrLocale.length() == 11) ) {
             int propNum = UCharacter.getPropertyValueEnumNoThrow(UProperty.SCRIPT, nameOrAbbrOrLocale);
             if (propNum != UProperty.UNDEFINED) {
                 return new int[] {propNum};
@@ -1007,7 +1046,7 @@ public final class UScript {
     public static final int getScript(int codepoint){
         if (codepoint >= UCharacter.MIN_VALUE & codepoint <= UCharacter.MAX_VALUE) {
             int scriptX=UCharacterProperty.INSTANCE.getAdditional(codepoint, 0)&UCharacterProperty.SCRIPT_X_MASK;
-            int codeOrIndex=UCharacterProperty.mergeScriptCodeOrIndex(scriptX);
+            int codeOrIndex=scriptX&UCharacterProperty.MAX_SCRIPT;
             if(scriptX<UCharacterProperty.SCRIPT_X_WITH_COMMON) {
                 return codeOrIndex;
             } else if(scriptX<UCharacterProperty.SCRIPT_X_WITH_INHERITED) {
@@ -1036,7 +1075,7 @@ public final class UScript {
      */
     public static final boolean hasScript(int c, int sc) {
         int scriptX=UCharacterProperty.INSTANCE.getAdditional(c, 0)&UCharacterProperty.SCRIPT_X_MASK;
-        int codeOrIndex=UCharacterProperty.mergeScriptCodeOrIndex(scriptX);
+        int codeOrIndex=scriptX&UCharacterProperty.MAX_SCRIPT;
         if(scriptX<UCharacterProperty.SCRIPT_X_WITH_COMMON) {
             return sc==codeOrIndex;
         }
@@ -1085,7 +1124,7 @@ public final class UScript {
     public static final int getScriptExtensions(int c, BitSet set) {
         set.clear();
         int scriptX=UCharacterProperty.INSTANCE.getAdditional(c, 0)&UCharacterProperty.SCRIPT_X_MASK;
-        int codeOrIndex=UCharacterProperty.mergeScriptCodeOrIndex(scriptX);
+        int codeOrIndex=scriptX&UCharacterProperty.MAX_SCRIPT;
         if(scriptX<UCharacterProperty.SCRIPT_X_WITH_COMMON) {
             set.set(codeOrIndex);
             return codeOrIndex;
@@ -1361,6 +1400,14 @@ public final class UScript {
             0x10582 | EXCLUSION | CASED,  // Vith
             0x11F1B | EXCLUSION | LB_LETTERS,  // Kawi
             0x1E4E6 | EXCLUSION,  // Nagm
+            0,
+            0x10D5D | EXCLUSION | RTL | CASED,  // Gara
+            0x1611C | EXCLUSION,  // Gukh
+            0x16D45 | EXCLUSION,  // Krai
+            0x1E5D0 | EXCLUSION,  // Onao
+            0x11BC4 | EXCLUSION,  // Sunu
+            0x105C2 | EXCLUSION,  // Todr
+            0x11392 | EXCLUSION,  // Tutg
             // End copy-paste from parsescriptmetadata.py
         };
 

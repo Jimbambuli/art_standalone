@@ -117,6 +117,16 @@ public class LocalizedNumberFormatter extends NumberFormatterSettings<LocalizedN
     }
 
     /**
+     * Disassociate the locale from this formatter.
+     *
+     * @return The fluent chain.
+     */
+    @android.annotation.FlaggedApi(com.android.icu.Flags.FLAG_ICU_25Q2_API)
+    public UnlocalizedNumberFormatter withoutLocale() {
+        return new UnlocalizedNumberFormatter(this, KEY_LOCALE, null);
+    }
+
+    /**
      *  Helper method that creates a FormattedStringBuilder and formats.
      */
     private FormattedNumber format(DecimalQuantity fq) {

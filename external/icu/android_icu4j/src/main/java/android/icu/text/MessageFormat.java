@@ -25,6 +25,7 @@ import java.text.FieldPosition;
 import java.text.Format;
 import java.text.ParseException;
 import java.text.ParsePosition;
+import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -42,6 +43,7 @@ import android.icu.text.MessagePattern.ArgType;
 import android.icu.text.MessagePattern.Part;
 import android.icu.text.PluralRules.IFixedDecimal;
 import android.icu.text.PluralRules.PluralType;
+import android.icu.util.Calendar;
 import android.icu.util.ICUUncheckedIOException;
 import android.icu.util.ULocale;
 import android.icu.util.ULocale.Category;
@@ -1246,7 +1248,7 @@ public class MessageFormat extends UFormat {
             String key = null;
             if(args!=null) {
                 argNumber=part.getValue();  // ARG_NUMBER
-                argId = Integer.valueOf(argNumber);
+                argId = argNumber;
             } else {
                 if(part.getType()==MessagePattern.Part.Type.ARG_NAME) {
                     key=msgPattern.getSubstring(part);
@@ -1601,7 +1603,7 @@ public class MessageFormat extends UFormat {
                 int argNumber=part.getValue();  // ARG_NUMBER
                 if (dest.attributes != null) {
                     // We only need argId if we add it into the attributes.
-                    argId = Integer.valueOf(argNumber);
+                    argId = argNumber;
                 }
                 if(0<=argNumber && argNumber<args.length) {
                     arg=args[argNumber];
@@ -1611,8 +1613,11 @@ public class MessageFormat extends UFormat {
                 }
             } else {
                 argId = argName;
-                if(argsMap!=null && argsMap.containsKey(argName)) {
+                if(argsMap!=null) {
                     arg=argsMap.get(argName);
+                    if (arg==null) {
+                        noArg=!argsMap.containsKey(argName);
+                    }
                 } else {
                     arg=null;
                     noArg=true;
@@ -1622,7 +1627,9 @@ public class MessageFormat extends UFormat {
             int prevDestLength=dest.length;
             Format formatter = null;
             if (noArg) {
-                dest.append("{"+argName+"}");
+                dest.append("{");
+                dest.append(argName);
+                dest.append("}");
             } else if (arg == null) {
                 dest.append("null");
             } else if(pluralNumber!=null && pluralNumber.numberArgIndex==(i-2)) {
@@ -1668,8 +1675,14 @@ public class MessageFormat extends UFormat {
                 if (arg instanceof Number) {
                     // format number if can
                     dest.formatAndAppend(getStockNumberFormatter(), arg);
-                 } else if (arg instanceof Date) {
+                } else if (arg instanceof Date) {
                     // format a Date if can
+                    dest.formatAndAppend(getStockDateFormatter(), arg);
+                } else if (arg instanceof Calendar) {
+                    // format a Calendar if can
+                    dest.formatAndAppend(getStockDateFormatter(), arg);
+                } else if (arg instanceof Temporal) {
+                    // format a Temporal if can
                     dest.formatAndAppend(getStockDateFormatter(), arg);
                 } else {
                     dest.append(arg.toString());

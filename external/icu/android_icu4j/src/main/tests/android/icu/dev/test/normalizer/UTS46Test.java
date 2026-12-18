@@ -22,7 +22,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-import android.icu.dev.test.TestFmwk;
+import android.icu.dev.test.CoreTestFmwk;
 import android.icu.dev.test.TestUtil;
 import android.icu.impl.Normalizer2Impl.UTF16Plus;
 import android.icu.impl.Punycode;
@@ -39,7 +39,7 @@ import android.icu.testsharding.MainTestShard;
  */
 @MainTestShard
 @RunWith(JUnit4.class)
-public class UTS46Test extends TestFmwk {
+public class UTS46Test extends CoreTestFmwk {
     public UTS46Test() {
         int commonOptions=
             IDNA.USE_STD3_RULES|IDNA.CHECK_BIDI|
@@ -101,13 +101,6 @@ public class UTS46Test extends TestFmwk {
         not3.nameToASCII(input, result, info);
         if(!UTF16Plus.equal(result, input) || !info.getErrors().equals(EnumSet.of(IDNA.Error.BIDI))) {
             errln("notSTD3.nameToASCII(ASCII-with-space.alef.edu) failed");
-        }
-        // Characters that are canonically equivalent to sequences with non-LDH ASCII.
-        input="a\u2260b\u226Ec\u226Fd";
-        not3.nameToUnicode(input, result, info);
-        if(!UTF16Plus.equal(result, input) || info.hasErrors()) {
-            errln(String.format("notSTD3.nameToUnicode(equiv to non-LDH ASCII) unexpected errors %s string %s",
-                                info.getErrors().toString(), prettify(result.toString())));
         }
     }
 
@@ -178,6 +171,36 @@ public class UTS46Test extends TestFmwk {
         info=new IDNA.Info();
         idna.labelToUnicode("Xn---", result, info);
         assertTrue("empty Xn---", info.getErrors().contains(IDNA.Error.PUNYCODE));
+
+        // Unicode 15.1 UTS #46:
+        // Added an additional condition in 4.1 Validity Criteria to
+        // disallow labels such as xn--xn---epa., which do not round-trip.
+        // --> Validity Criteria new criterion 4:
+        // If not CheckHyphens, the label must not begin with “xn--”.
+        idna.labelToUnicode("xn--xn---epa", result, info);
+        assertTrue("error for xn--xn---epa",
+                info.getErrors().contains(IDNA.Error.INVALID_ACE_LABEL));
+    }
+
+    @Test
+    public void TestDefaultNontransitional() {
+        // Unicode 15.1 UTS #46 deprecated transitional processing.
+        // ICU 76 changed IDNA.DEFAULT to set the nontransitional options.
+        IDNA forZero = IDNA.getUTS46Instance(0);
+        // Android-changed: ICU 76+ uses 0x30, but Android prefers not to change an API constant.
+        // IDNA forDefault = IDNA.getUTS46Instance(IDNA.DEFAULT);
+        IDNA forDefault = IDNA.getUTS46Instance(
+                IDNA.NONTRANSITIONAL_TO_ASCII | IDNA.NONTRANSITIONAL_TO_UNICODE);
+        StringBuilder result = new StringBuilder();
+        IDNA.Info info = new IDNA.Info();
+        forZero.labelToUnicode("Fⓤßẞ", result, info);
+        assertEquals("forZero.toUnicode(Fⓤßẞ)", "fussss", result.toString());
+        forZero.labelToASCII("Fⓤßẞ", result, info);
+        assertEquals("forZero.toASCII(Fⓤßẞ)", "fussss", result.toString());
+        forDefault.labelToUnicode("Fⓤßẞ", result, info);
+        assertEquals("forDefault.toUnicode(Fⓤßẞ)", "fußß", result.toString());
+        forDefault.labelToASCII("Fⓤßẞ", result, info);
+        assertEquals("forDefault.toASCII(Fⓤßẞ)", "xn--fu-hiaa", result.toString());
     }
 
     @Test
@@ -297,10 +320,6 @@ public class UTS46Test extends TestFmwk {
         { "\u65E5\u672C\u8A9E\u3002\uFF2A\uFF30", "B",  // Japanese with fullwidth ".jp"
           "\u65E5\u672C\u8A9E.jp", "" },
         { "\u2615", "B", "\u2615", "" },  // Unicode 4.0 HOT BEVERAGE
-        // some characters are disallowed because they are canonically equivalent
-        // to sequences with non-LDH ASCII
-        { "a\u2260b\u226Ec\u226Fd", "B",
-          "a\uFFFDb\uFFFDc\uFFFDd", "UIDNA_ERROR_DISALLOWED" },
         // many deviation characters, test the special mapping code
         { "1.a\u00DF\u200C\u200Db\u200C\u200Dc\u00DF\u00DF\u00DF\u00DFd"+
           "\u03C2\u03C3\u00DF\u00DF\u00DF\u00DF\u00DF\u00DF\u00DF\u00DFe"+
@@ -827,6 +846,16 @@ public class UTS46Test extends TestFmwk {
         }
     }
 
+    private static String escapeTestString(String s, String sameAs) {
+        s = Utility.unescape(s.trim());
+        if (s.isEmpty()) {
+            s = sameAs;  // blank means same as another string
+        } else if (s.equals("\"\"")) {
+            s = "";  // explicit empty string (new in Unicode 16)
+        }
+        return s;
+    }
+
     private void checkIdnaTestResult(String line, String type,
             String expected, CharSequence result, String status, IDNA.Info info) {
         // An error in toUnicode or toASCII is indicated by a value in square brackets,
@@ -839,6 +868,18 @@ public class UTS46Test extends TestFmwk {
             }
             if (!status.equals("[]")) {
                 expectedHasErrors = true;
+            }
+            // ICU workaround:
+            // We do effectively VerifyDnsLength (we always check for lengths), except,
+            // based on past bug reports, we do not do the following in UTS #46 ToASCII:
+            // When VerifyDnsLength is true, the empty root label is disallowed.
+            // Ignore the expected error if it is the only one.
+            // TODO: ICU-22882 - Report the empty root label separately from empty non-root labels.
+            if (type.startsWith("toASCII") && status.equals("[A4_2]") && !info.hasErrors()) {
+                String a = result.toString();
+                if (a.endsWith(".") && !a.contains("..")) {
+                    expectedHasErrors = false;
+                }
             }
         }
         if (expectedHasErrors != info.hasErrors()) {
@@ -872,16 +913,15 @@ public class UTS46Test extends TestFmwk {
 
                 // IdnaTestV2.txt (since Unicode 11)
                 // Column 1: source
-                // The source string to be tested
-                String source = Utility.unescape(fields[0].trim());
+                // The source string to be tested.
+                // "" means the empty string.
+                String source = escapeTestString(fields[0], "");
 
                 // Column 2: toUnicode
                 // The result of applying toUnicode to the source, with Transitional_Processing=false.
                 // A blank value means the same as the source value.
-                String toUnicode = Utility.unescape(fields[1].trim());
-                if (toUnicode.isEmpty()) {
-                    toUnicode = source;
-                }
+                // "" means the empty string.
+                String toUnicode = escapeTestString(fields[1], source);
 
                 // Column 3: toUnicodeStatus
                 // A set of status codes, each corresponding to a particular test.
@@ -891,10 +931,8 @@ public class UTS46Test extends TestFmwk {
                 // Column 4: toAsciiN
                 // The result of applying toASCII to the source, with Transitional_Processing=false.
                 // A blank value means the same as the toUnicode value.
-                String toAsciiN = Utility.unescape(fields[3].trim());
-                if (toAsciiN.isEmpty()) {
-                    toAsciiN = toUnicode;
-                }
+                // "" means the empty string.
+                String toAsciiN = escapeTestString(fields[3], toUnicode);
 
                 // Column 5: toAsciiNStatus
                 // A set of status codes, each corresponding to a particular test.
@@ -907,10 +945,8 @@ public class UTS46Test extends TestFmwk {
                 // Column 6: toAsciiT
                 // The result of applying toASCII to the source, with Transitional_Processing=true.
                 // A blank value means the same as the toAsciiN value.
-                String toAsciiT = Utility.unescape(fields[5].trim());
-                if (toAsciiT.isEmpty()) {
-                    toAsciiT = toAsciiN;
-                }
+                // "" means the empty string.
+                String toAsciiT = escapeTestString(fields[5], toAsciiN);
 
                 // Column 7: toAsciiTStatus
                 // A set of status codes, each corresponding to a particular test.
