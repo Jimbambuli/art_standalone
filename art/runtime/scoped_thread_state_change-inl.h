@@ -59,7 +59,10 @@ inline ScopedThreadStateChange::~ScopedThreadStateChange() {
   if (UNLIKELY(self_ == nullptr)) {
     if (!expected_has_no_thread_) {
       Runtime* runtime = Runtime::Current();
-      bool shutting_down = (runtime == nullptr) || runtime->IsShuttingDown(nullptr);
+      // As AOSP (ScopedThreadChangeDestructorCheck()): also while aborting. Runtime::Abort() on a
+      // thread that is not attached yet (e.g. a CHECK in Runtime::Init()) runs this destructor; a
+      // failing CHECK here would abort again, recursively, until the stack overflows.
+      bool shutting_down = (runtime == nullptr) || runtime->IsShuttingDown(nullptr) || gAborting > 0;
       CHECK(shutting_down);
     }
   } else {
