@@ -482,9 +482,9 @@ inline void ImageTest::TestWriteRead(ImageHeader::StorageMode storage_mode,
       // Compressed, file should be smaller than image. Not really valid for small images.
       ASSERT_LE(image_file_size, image_space->GetImageHeader().GetImageSize());
       // TODO: Actually validate the blocks, this is hard since the blocks are not copied over for
-      // compressed images. Add kPageSize since image_size is rounded up to this.
+      // compressed images. Add gPageSize since image_size is rounded up to this.
       ASSERT_GT(image_space->GetImageHeader().GetBlockCount() * max_image_block_size,
-                image_space->GetImageHeader().GetImageSize() - kPageSize);
+                image_space->GetImageHeader().GetImageSize() - gPageSize);
     }
 
     image_space->VerifyImageAllocations();

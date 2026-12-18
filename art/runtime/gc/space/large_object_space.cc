@@ -54,14 +54,14 @@ class MemoryToolLargeObjectMapSpace final : public LargeObjectMapSpace {
                         size_t* usable_size, size_t* bytes_tl_bulk_allocated)
       override {
     mirror::Object* obj =
-        LargeObjectMapSpace::Alloc(self, num_bytes + kMemoryToolRedZoneBytes * 2, bytes_allocated,
+        LargeObjectMapSpace::Alloc(self, num_bytes + MemoryToolRedZoneBytes() * 2, bytes_allocated,
                                    usable_size, bytes_tl_bulk_allocated);
     mirror::Object* object_without_rdz = reinterpret_cast<mirror::Object*>(
-        reinterpret_cast<uintptr_t>(obj) + kMemoryToolRedZoneBytes);
-    MEMORY_TOOL_MAKE_NOACCESS(reinterpret_cast<void*>(obj), kMemoryToolRedZoneBytes);
+        reinterpret_cast<uintptr_t>(obj) + MemoryToolRedZoneBytes());
+    MEMORY_TOOL_MAKE_NOACCESS(reinterpret_cast<void*>(obj), MemoryToolRedZoneBytes());
     MEMORY_TOOL_MAKE_NOACCESS(
         reinterpret_cast<uint8_t*>(object_without_rdz) + num_bytes,
-        kMemoryToolRedZoneBytes);
+        MemoryToolRedZoneBytes());
     if (usable_size != nullptr) {
       *usable_size = num_bytes;  // Since we have redzones, shrink the usable size.
     }
@@ -89,15 +89,15 @@ class MemoryToolLargeObjectMapSpace final : public LargeObjectMapSpace {
  private:
   static const mirror::Object* ObjectWithRedzone(const mirror::Object* obj) {
     return reinterpret_cast<const mirror::Object*>(
-        reinterpret_cast<uintptr_t>(obj) - kMemoryToolRedZoneBytes);
+        reinterpret_cast<uintptr_t>(obj) - MemoryToolRedZoneBytes());
   }
 
   static mirror::Object* ObjectWithRedzone(mirror::Object* obj) {
     return reinterpret_cast<mirror::Object*>(
-        reinterpret_cast<uintptr_t>(obj) - kMemoryToolRedZoneBytes);
+        reinterpret_cast<uintptr_t>(obj) - MemoryToolRedZoneBytes());
   }
 
-  static constexpr size_t kMemoryToolRedZoneBytes = kPageSize;
+  static size_t MemoryToolRedZoneBytes() { return gPageSize; }
 };
 
 void LargeObjectSpace::SwapBitmaps() {
@@ -264,13 +264,13 @@ class AllocationInfo {
   }
   // Returns the allocation size in bytes.
   size_t ByteSize() const {
-    return AlignSize() * FreeListSpace::kAlignment;
+    return AlignSize() * FreeListSpace::ObjectAlignment();
   }
   // Updates the allocation size and whether or not it is free.
   void SetByteSize(size_t size, bool free) {
     DCHECK_EQ(size & ~kFlagsMask, 0u);
-    DCHECK_ALIGNED(size, FreeListSpace::kAlignment);
-    alloc_size_ = (size / FreeListSpace::kAlignment) | (free ? kFlagFree : 0u);
+    DCHECK_ALIGNED_PARAM(size, FreeListSpace::ObjectAlignment());
+    alloc_size_ = (size / FreeListSpace::ObjectAlignment()) | (free ? kFlagFree : 0u);
   }
   // Returns true if the block is free.
   bool IsFree() const {
@@ -303,29 +303,29 @@ class AllocationInfo {
   mirror::Object* GetObjectAddress() {
     return reinterpret_cast<mirror::Object*>(reinterpret_cast<uintptr_t>(this) + sizeof(*this));
   }
-  // Return how many kAlignment units there are before the free block.
+  // Return how many ObjectAlignment() units there are before the free block.
   size_t GetPrevFree() const {
     return prev_free_;
   }
   // Returns how many free bytes there is before the block.
   size_t GetPrevFreeBytes() const {
-    return GetPrevFree() * FreeListSpace::kAlignment;
+    return GetPrevFree() * FreeListSpace::ObjectAlignment();
   }
   // Update the size of the free block prior to the allocation.
   void SetPrevFreeBytes(size_t bytes) {
-    DCHECK_ALIGNED(bytes, FreeListSpace::kAlignment);
-    prev_free_ = bytes / FreeListSpace::kAlignment;
+    DCHECK_ALIGNED_PARAM(bytes, FreeListSpace::ObjectAlignment());
+    prev_free_ = bytes / FreeListSpace::ObjectAlignment();
   }
 
  private:
   static constexpr uint32_t kFlagFree = 0x80000000;  // If block is free.
   static constexpr uint32_t kFlagZygote = 0x40000000;  // If the large object is a zygote object.
   static constexpr uint32_t kFlagsMask = ~(kFlagFree | kFlagZygote);  // Combined flags for masking.
-  // Contains the size of the previous free block with kAlignment as the unit. If 0 then the
+  // Contains the size of the previous free block with ObjectAlignment() as the unit. If 0 then the
   // allocation before us is not free.
   // These variables are undefined in the middle of allocations / free blocks.
   uint32_t prev_free_;
-  // Allocation size of this object in kAlignment as the unit.
+  // Allocation size of this object in ObjectAlignment() as the unit.
   uint32_t alloc_size_;
 };
 
@@ -353,7 +353,7 @@ inline bool FreeListSpace::SortByPrevFree::operator()(const AllocationInfo* a,
 }
 
 FreeListSpace* FreeListSpace::Create(const std::string& name, size_t size) {
-  CHECK_EQ(size % kAlignment, 0U);
+  CHECK_EQ(size % ObjectAlignment(), 0U);
   std::string error_msg;
   MemMap mem_map = MemMap::MapAnonymous(name.c_str(),
                                         size,
@@ -372,8 +372,8 @@ FreeListSpace::FreeListSpace(const std::string& name,
       mem_map_(std::move(mem_map)) {
   const size_t space_capacity = end - begin;
   free_end_ = space_capacity;
-  CHECK_ALIGNED(space_capacity, kAlignment);
-  const size_t alloc_info_size = sizeof(AllocationInfo) * (space_capacity / kAlignment);
+  CHECK_ALIGNED_PARAM(space_capacity, FreeListSpace::ObjectAlignment());
+  const size_t alloc_info_size = sizeof(AllocationInfo) * (space_capacity / ObjectAlignment());
   std::string error_msg;
   allocation_info_map_ =
       MemMap::MapAnonymous("large object free list space allocation info map",
@@ -423,12 +423,12 @@ size_t FreeListSpace::Free(Thread* self, mirror::Object* obj) {
   MutexLock mu(self, lock_);
   DCHECK(Contains(obj)) << reinterpret_cast<void*>(Begin()) << " " << obj << " "
                         << reinterpret_cast<void*>(End());
-  DCHECK_ALIGNED(obj, kAlignment);
+  DCHECK_ALIGNED_PARAM(obj, FreeListSpace::ObjectAlignment());
   AllocationInfo* info = GetAllocationInfoForAddress(reinterpret_cast<uintptr_t>(obj));
   DCHECK(!info->IsFree());
   const size_t allocation_size = info->ByteSize();
   DCHECK_GT(allocation_size, 0U);
-  DCHECK_ALIGNED(allocation_size, kAlignment);
+  DCHECK_ALIGNED_PARAM(allocation_size, FreeListSpace::ObjectAlignment());
   info->SetByteSize(allocation_size, true);  // Mark as free.
   // Look at the next chunk.
   AllocationInfo* next_info = info->GetNextInfo();
@@ -455,7 +455,7 @@ size_t FreeListSpace::Free(Thread* self, mirror::Object* obj) {
       AllocationInfo* next_next_info = next_info->GetNextInfo();
       // Next next info can't be free since we always coalesce.
       DCHECK(!next_next_info->IsFree());
-      DCHECK_ALIGNED(next_next_info->ByteSize(), kAlignment);
+      DCHECK_ALIGNED_PARAM(next_next_info->ByteSize(), FreeListSpace::ObjectAlignment());
       new_free_info = next_next_info;
       new_free_size += next_next_info->GetPrevFreeBytes();
       RemoveFreePrev(next_next_info);
@@ -492,7 +492,7 @@ size_t FreeListSpace::AllocationSize(mirror::Object* obj, size_t* usable_size) {
 mirror::Object* FreeListSpace::Alloc(Thread* self, size_t num_bytes, size_t* bytes_allocated,
                                      size_t* usable_size, size_t* bytes_tl_bulk_allocated) {
   MutexLock mu(self, lock_);
-  const size_t allocation_size = RoundUp(num_bytes, kAlignment);
+  const size_t allocation_size = RoundUp(num_bytes, ObjectAlignment());
   AllocationInfo temp_info;
   temp_info.SetPrevFreeBytes(allocation_size);
   temp_info.SetByteSize(0, false);

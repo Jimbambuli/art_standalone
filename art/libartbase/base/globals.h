@@ -19,6 +19,9 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#if defined(ART_PAGE_SIZE_AGNOSTIC)
+#include <unistd.h>  // sysconf()
+#endif
 
 namespace art {
 
@@ -34,9 +37,34 @@ static constexpr int kBitsPerIntPtrT = sizeof(intptr_t) * kBitsPerByte;
 // Required stack alignment
 static constexpr size_t kStackAlignment = 16;
 
-// System page size. We check this against sysconf(_SC_PAGE_SIZE) at runtime, but use a simple
-// compile-time constant so the compiler can generate better code.
-static constexpr int kPageSize = 4096;
+// System page size.
+//
+// As in AOSP (Android 15 and later), a build with ART_PAGE_SIZE_AGNOSTIC runs on kernels with
+// any page size from kMinPageSize to kMaxPageSize (4 KiB and 16 KiB, e.g. aarch64 kernels with
+// 16 KiB pages such as Asahi Linux): gPageSize is then the page size of the running kernel, read
+// once when libartbase is loaded. Without it, gPageSize is a compile-time constant of 4 KiB and
+// the runtime checks the kernel's page size against it.
+static constexpr size_t kMinPageSize = 4096;
+
+#if defined(ART_PAGE_SIZE_AGNOSTIC)
+static constexpr bool kPageSizeAgnostic = true;
+static constexpr size_t kMaxPageSize = 16384;
+// The page size of the running kernel, for code that may run before gPageSize is initialized.
+inline size_t GetPageSizeSlow() {
+  static const size_t page_size = sysconf(_SC_PAGE_SIZE);
+  return page_size;
+}
+// GetPageSizeSlow(), defined in utils.cc.
+extern const size_t gPageSize;
+#else
+static constexpr bool kPageSizeAgnostic = false;
+static constexpr size_t kMaxPageSize = kMinPageSize;
+static constexpr size_t gPageSize = kMinPageSize;
+#endif
+
+// Alignment of the segments of ELF files (oat files) and of the sections of image files ART
+// writes: they must load on every page size the build runs on, so this is the largest one.
+static constexpr size_t kElfSegmentAlignment = kMaxPageSize;
 
 // Clion, clang analyzer, etc can falsely believe that "if (kIsDebugBuild)" always
 // returns the same value. By wrapping into a call to another constexpr function, we force it

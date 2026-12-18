@@ -70,6 +70,12 @@ extern "C" __attribute__((weak)) int cacheflush(void *addr, int len, int op)
 
 namespace art {
 
+#if defined(ART_PAGE_SIZE_AGNOSTIC)
+// The page size of the running kernel (base/globals.h). No static initializer of libartbase uses
+// it; the libraries and programs that link libartbase are initialized after it.
+const size_t gPageSize = GetPageSizeSlow();
+#endif
+
 using android::base::ReadFileToString;
 using android::base::StringPrintf;
 
@@ -95,7 +101,7 @@ int CacheFlush(uintptr_t start, uintptr_t limit) {
 
 bool TouchAndFlushCacheLinesWithinPage(uintptr_t start, uintptr_t limit, size_t attempts) {
   CHECK_LT(start, limit);
-  CHECK_EQ(RoundDown(start, kPageSize), RoundDown(limit - 1, kPageSize)) << "range spans pages";
+  CHECK_EQ(RoundDown(start, gPageSize), RoundDown(limit - 1, gPageSize)) << "range spans pages";
   // Declare a volatile variable so the compiler does not elide reads from the page being touched.
   volatile uint8_t v = 0;
   for (size_t i = 0; i < attempts; ++i) {
@@ -144,14 +150,14 @@ bool FlushCpuCaches(void* begin, void* end) {
   // A rare failure has occurred implying that part of the range (begin, end] has been swapped
   // out. Retry flushing but this time grouping cache-line flushes on individual pages and
   // touching each page before flushing.
-  uintptr_t next_page = RoundUp(start + 1, kPageSize);
+  uintptr_t next_page = RoundUp(start + 1, gPageSize);
   while (start < limit) {
     uintptr_t boundary = std::min(next_page, limit);
     if (!TouchAndFlushCacheLinesWithinPage(start, boundary, kMaxFlushAttempts)) {
       return false;
     }
     start = boundary;
-    next_page += kPageSize;
+    next_page += gPageSize;
   }
   return true;
 }

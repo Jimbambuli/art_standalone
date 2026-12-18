@@ -70,8 +70,8 @@ class ImmuneSpacesTest : public CommonRuntimeTest {
     for (size_t i = 0; i < kMaxBitmaps; ++i) {
       std::unique_ptr<accounting::ContinuousSpaceBitmap> bitmap(
           accounting::ContinuousSpaceBitmap::Create("bitmap",
-                                                    reinterpret_cast<uint8_t*>(kPageSize),
-                                                    kPageSize));
+                                                    reinterpret_cast<uint8_t*>(gPageSize),
+                                                    gPageSize));
       CHECK(bitmap != nullptr);
       live_bitmaps_.push_back(std::move(bitmap));
     }
@@ -185,9 +185,9 @@ TEST_F(ImmuneSpacesTest, AppendBasic) {
 TEST_F(ImmuneSpacesTest, AppendAfterImage) {
   ReserveBitmaps();
   ImmuneSpaces spaces;
-  constexpr size_t kImageSize = 123 * kPageSize;
-  constexpr size_t kImageOatSize = 321 * kPageSize;
-  constexpr size_t kOtherSpaceSize = 100 * kPageSize;
+  constexpr size_t kImageSize = 123 * gPageSize;
+  constexpr size_t kImageOatSize = 321 * gPageSize;
+  constexpr size_t kOtherSpaceSize = 100 * gPageSize;
 
   std::string error_str;
   MemMap reservation = MemMap::MapAnonymous("reserve",
@@ -244,12 +244,12 @@ TEST_F(ImmuneSpacesTest, AppendAfterImage) {
 TEST_F(ImmuneSpacesTest, MultiImage) {
   ReserveBitmaps();
   // Image 2 needs to be smaller or else it may be chosen for immune region.
-  constexpr size_t kImage1Size = kPageSize * 17;
-  constexpr size_t kImage2Size = kPageSize * 13;
-  constexpr size_t kImage3Size = kPageSize * 3;
-  constexpr size_t kImage1OatSize = kPageSize * 5;
-  constexpr size_t kImage2OatSize = kPageSize * 8;
-  constexpr size_t kImage3OatSize = kPageSize;
+  constexpr size_t kImage1Size = gPageSize * 17;
+  constexpr size_t kImage2Size = gPageSize * 13;
+  constexpr size_t kImage3Size = gPageSize * 3;
+  constexpr size_t kImage1OatSize = gPageSize * 5;
+  constexpr size_t kImage2OatSize = gPageSize * 8;
+  constexpr size_t kImage3OatSize = gPageSize;
   constexpr size_t kImageBytes = kImage1Size + kImage2Size + kImage3Size;
   constexpr size_t kMemorySize = kImageBytes + kImage1OatSize + kImage2OatSize + kImage3OatSize;
   std::string error_str;
@@ -319,13 +319,13 @@ TEST_F(ImmuneSpacesTest, MultiImage) {
             space3->Limit());
 
   // Add a smaller non-adjacent space and ensure it does not become part of the immune region.
-  // Image size is kImageBytes - kPageSize
-  // Oat size is kPageSize.
+  // Image size is kImageBytes - gPageSize
+  // Oat size is gPageSize.
   // Guard pages to ensure it is not adjacent to an existing immune region.
   // Layout:  [guard page][image][oat][guard page]
-  constexpr size_t kGuardSize = kPageSize;
-  constexpr size_t kImage4Size = kImageBytes - kPageSize;
-  constexpr size_t kImage4OatSize = kPageSize;
+  constexpr size_t kGuardSize = gPageSize;
+  constexpr size_t kImage4Size = kImageBytes - gPageSize;
+  constexpr size_t kImage4OatSize = gPageSize;
 
   reservation = MemMap::MapAnonymous("reserve",
                                      kImage4Size + kImage4OatSize + kGuardSize * 2,
@@ -360,12 +360,12 @@ TEST_F(ImmuneSpacesTest, MultiImage) {
             space3->Limit());
 
   // Add a larger non-adjacent space and ensure it becomes the new largest immune region.
-  // Image size is kImageBytes + kPageSize
-  // Oat size is kPageSize.
+  // Image size is kImageBytes + gPageSize
+  // Oat size is gPageSize.
   // Guard pages to ensure it is not adjacent to an existing immune region.
   // Layout:  [guard page][image][oat][guard page]
-  constexpr size_t kImage5Size = kImageBytes + kPageSize;
-  constexpr size_t kImage5OatSize = kPageSize;
+  constexpr size_t kImage5Size = kImageBytes + gPageSize;
+  constexpr size_t kImage5OatSize = gPageSize;
   reservation = MemMap::MapAnonymous("reserve",
                                      kImage5Size + kImage5OatSize + kGuardSize * 2,
                                      PROT_READ | PROT_WRITE,

@@ -33,8 +33,8 @@ int DexLayoutSection::MadviseLargestPageAlignedRegion(const uint8_t* begin,
   PLOG(WARNING) << "madvise is unsupported on Windows.";
 #else
   DCHECK_LE(begin, end);
-  begin = AlignUp(begin, kPageSize);
-  end = AlignDown(end, kPageSize);
+  begin = AlignUp(begin, gPageSize);
+  end = AlignDown(end, gPageSize);
   if (begin < end) {
     // TODO: remove the direct dependency on madvise here.
     int result = madvise(const_cast<uint8_t*>(begin), end - begin, advice);

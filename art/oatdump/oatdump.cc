@@ -2023,8 +2023,8 @@ class ImageDumper {
 
     // Add space between end of image data and bitmap. Expect the bitmap to be page-aligned.
     const size_t bitmap_offset = sizeof(ImageHeader) + data_size;
-    CHECK_ALIGNED(bitmap_section.Offset(), kPageSize);
-    stats_.alignment_bytes += RoundUp(bitmap_offset, kPageSize) - bitmap_offset;
+    CHECK_ALIGNED_PARAM(bitmap_section.Offset(), gPageSize);
+    stats_.alignment_bytes += RoundUp(bitmap_offset, gPageSize) - bitmap_offset;
 
     stats_.bitmap_bytes += bitmap_section.Size();
     stats_.art_field_bytes += field_section.Size();
