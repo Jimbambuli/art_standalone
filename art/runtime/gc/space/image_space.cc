@@ -84,19 +84,19 @@ ImageSpace::ImageSpace(const std::string& image_filename,
 }
 
 static int32_t ChooseRelocationOffsetDelta(int32_t min_delta, int32_t max_delta) {
-  CHECK_ALIGNED(min_delta, kPageSize);
-  CHECK_ALIGNED(max_delta, kPageSize);
+  CHECK_ALIGNED_PARAM(min_delta, gPageSize);
+  CHECK_ALIGNED_PARAM(max_delta, gPageSize);
   CHECK_LT(min_delta, max_delta);
 
   int32_t r = GetRandomNumber<int32_t>(min_delta, max_delta);
   if (r % 2 == 0) {
-    r = RoundUp(r, kPageSize);
+    r = RoundUp(r, gPageSize);
   } else {
-    r = RoundDown(r, kPageSize);
+    r = RoundDown(r, gPageSize);
   }
   CHECK_LE(min_delta, r);
   CHECK_GE(max_delta, r);
-  CHECK_ALIGNED(r, kPageSize);
+  CHECK_ALIGNED_PARAM(r, gPageSize);
   return r;
 }
 
@@ -689,7 +689,7 @@ class ImageSpace::Loader {
                                              error_msg);
     if (space != nullptr) {
       uint32_t expected_reservation_size =
-          RoundUp(space->GetImageHeader().GetImageSize(), kPageSize);
+          RoundUp(space->GetImageHeader().GetImageSize(), gPageSize);
       if (!CheckImageReservationSize(*space, expected_reservation_size, error_msg) ||
           !CheckImageComponentCount(*space, /*expected_component_count=*/ 1u, error_msg)) {
         return nullptr;
@@ -813,7 +813,7 @@ class ImageSpace::Loader {
     // The location we want to map from is the first aligned page after the end of the stored
     // (possibly compressed) data.
     const size_t image_bitmap_offset = RoundUp(sizeof(ImageHeader) + image_header->GetDataSize(),
-                                               kPageSize);
+                                               gPageSize);
     const size_t end_of_bitmap = image_bitmap_offset + bitmap_section.Size();
     if (end_of_bitmap != image_file_size) {
       *error_msg = StringPrintf(
@@ -1866,8 +1866,8 @@ class ImageSpace::BootImageLoader {
                               /*out*/MemMap* image_reservation,
                               /*out*/MemMap* extra_reservation,
                               /*out*/std::string* error_msg) {
-    DCHECK_ALIGNED(reservation_size, kPageSize);
-    DCHECK_ALIGNED(image_start, kPageSize);
+    DCHECK_ALIGNED_PARAM(reservation_size, gPageSize);
+    DCHECK_ALIGNED_PARAM(image_start, gPageSize);
     DCHECK(!image_reservation->IsValid());
     DCHECK_LT(extra_reservation_size, std::numeric_limits<uint32_t>::max() - reservation_size);
     size_t total_size = reservation_size + extra_reservation_size;
@@ -1887,7 +1887,7 @@ class ImageSpace::BootImageLoader {
     }
     DCHECK(!extra_reservation->IsValid());
     if (extra_reservation_size != 0u) {
-      DCHECK_ALIGNED(extra_reservation_size, kPageSize);
+      DCHECK_ALIGNED_PARAM(extra_reservation_size, gPageSize);
       DCHECK_LT(extra_reservation_size, image_reservation->Size());
       uint8_t* split = image_reservation->End() - extra_reservation_size;
       *extra_reservation = image_reservation->RemapAtEnd(split,
@@ -1978,7 +1978,7 @@ bool ImageSpace::LoadBootImage(
 
   DCHECK(boot_image_spaces != nullptr);
   DCHECK(boot_image_spaces->empty());
-  DCHECK_ALIGNED(extra_reservation_size, kPageSize);
+  DCHECK_ALIGNED_PARAM(extra_reservation_size, gPageSize);
   DCHECK(extra_reservation != nullptr);
   DCHECK_NE(image_isa, InstructionSet::kNone);
 
@@ -2409,8 +2409,8 @@ void ImageSpace::ReleaseMetadata() {
   // uncompressed images madvise to the original unrelocated image contents.
   if (!have_startup_cache) {
     // Avoid using ZeroAndReleasePages since the zero fill might not be word atomic.
-    uint8_t* const page_begin = AlignUp(Begin() + metadata.Offset(), kPageSize);
-    uint8_t* const page_end = AlignDown(Begin() + metadata.End(), kPageSize);
+    uint8_t* const page_begin = AlignUp(Begin() + metadata.Offset(), gPageSize);
+    uint8_t* const page_end = AlignDown(Begin() + metadata.End(), gPageSize);
     if (page_begin < page_end) {
       CHECK_NE(madvise(page_begin, page_end - page_begin, MADV_DONTNEED), -1) << "madvise failed";
     }

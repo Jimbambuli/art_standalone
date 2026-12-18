@@ -1155,7 +1155,14 @@ bool Runtime::Init(RuntimeArgumentMap&& runtime_options_in) {
   using Opt = RuntimeArgumentMap;
   Opt runtime_options(std::move(runtime_options_in));
   ScopedTrace trace(__FUNCTION__);
-  CHECK_EQ(sysconf(_SC_PAGE_SIZE), kPageSize);
+  // A build that is not page size agnostic runs only with the page size it was built for; an
+  // agnostic one with any page size from kMinPageSize to kMaxPageSize (not with 64 KiB pages).
+  const size_t page_size = sysconf(_SC_PAGE_SIZE);
+  if (page_size != gPageSize || page_size < kMinPageSize || page_size > kMaxPageSize) {
+    LOG(FATAL) << "The kernel's page size is " << page_size << " bytes; this ART supports "
+               << (kPageSizeAgnostic ? "4096 to " + std::to_string(kMaxPageSize) + " bytes"
+                                     : std::to_string(gPageSize) + " bytes");
+  }
 
   // Early override for logging output.
   if (runtime_options.Exists(Opt::UseStderrLogger)) {
@@ -1171,11 +1178,11 @@ bool Runtime::Init(RuntimeArgumentMap&& runtime_options_in) {
   // Note: Don't request an error message. That will lead to a maps dump in the case of failure,
   //       leading to logspam.
   {
-    constexpr uintptr_t kSentinelAddr =
-        RoundDown(static_cast<uintptr_t>(Context::kBadGprBase), kPageSize);
+    const uintptr_t kSentinelAddr =
+        RoundDown(static_cast<uintptr_t>(Context::kBadGprBase), gPageSize);
     protected_fault_page_ = MemMap::MapAnonymous("Sentinel fault page",
                                                  reinterpret_cast<uint8_t*>(kSentinelAddr),
-                                                 kPageSize,
+                                                 gPageSize,
                                                  PROT_NONE,
                                                  /*low_4gb=*/ true,
                                                  /*reuse=*/ false,

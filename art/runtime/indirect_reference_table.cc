@@ -445,7 +445,7 @@ bool IndirectReferenceTable::Remove(IRTSegmentState previous_state, IndirectRef 
 void IndirectReferenceTable::Trim() {
   ScopedTrace trace(__PRETTY_FUNCTION__);
   const size_t top_index = Capacity();
-  auto* release_start = AlignUp(reinterpret_cast<uint8_t*>(&table_[top_index]), kPageSize);
+  auto* release_start = AlignUp(reinterpret_cast<uint8_t*>(&table_[top_index]), gPageSize);
   uint8_t* release_end = table_mem_map_.End();
   madvise(release_start, release_end - release_start, MADV_DONTNEED);
 }

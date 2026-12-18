@@ -196,6 +196,12 @@ ifneq ($(C_INCLUDE_PATH),)
   art_cflags += -I$(C_INCLUDE_PATH)/vixl
 endif
 
+# aarch64 kernels come with 4 KiB or 16 KiB pages (e.g. Asahi Linux): as AOSP (art/build/art.go),
+# ART takes the page size from the kernel at run time there. Other hosts keep the 4 KiB constant.
+ifeq ($(HOST_ARCH),arm64)
+  art_cflags += -DART_PAGE_SIZE_AGNOSTIC=1
+endif
+
 # The architectures the compiled tools are able to run on. Setting this to 'all' will cause all
 # architectures to be included.
 ART_HOST_CODEGEN_ARCHS ?= $(HOST_ARCH)

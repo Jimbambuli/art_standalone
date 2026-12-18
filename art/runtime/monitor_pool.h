@@ -190,10 +190,10 @@ class MonitorPool {
   static constexpr size_t kAlignedMonitorSize = (sizeof(Monitor) + kMonitorAlignment - 1) &
                                                 -kMonitorAlignment;
   // As close to a page as we can get seems a good start.
-  static constexpr size_t kChunkCapacity = kPageSize / kAlignedMonitorSize;
+  static constexpr size_t kChunkCapacity = kMinPageSize / kAlignedMonitorSize;
   // Chunk size that is referenced in the id. We can collapse this to the actually used storage
   // in a chunk, i.e., kChunkCapacity * kAlignedMonitorSize, but this will mean proper divisions.
-  static constexpr size_t kChunkSize = kPageSize;
+  static constexpr size_t kChunkSize = kMinPageSize;
   static_assert(IsPowerOfTwo(kChunkSize), "kChunkSize must be power of 2");
   // The number of chunks of storage that can be referenced by the initial chunk list.
   // The total number of usable monitor chunks is typically 255 times this number, so it

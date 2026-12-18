@@ -433,8 +433,8 @@ void JitCodeCache::InitializeState(size_t initial_capacity, size_t max_capacity)
   CHECK_GE(max_capacity, initial_capacity);
   CHECK(max_capacity <= 1 * GB) << "The max supported size for JIT code cache is 1GB";
   // Align both capacities to page size, as that's the unit mspaces use.
-  initial_capacity = RoundDown(initial_capacity, 2 * kPageSize);
-  max_capacity = RoundDown(max_capacity, 2 * kPageSize);
+  initial_capacity = RoundDown(initial_capacity, 2 * gPageSize);
+  max_capacity = RoundDown(max_capacity, 2 * gPageSize);
 
   used_memory_for_data_ = 0;
   used_memory_for_code_ = 0;
@@ -1457,7 +1457,7 @@ void JitCodeCache::NotifyCollectionDone(Thread* self) {
 
 void JitCodeCache::SetFootprintLimit(size_t new_footprint) {
   size_t data_space_footprint = new_footprint / kCodeAndDataCapacityDivider;
-  DCHECK(IsAlignedParam(data_space_footprint, kPageSize));
+  DCHECK(IsAlignedParam(data_space_footprint, gPageSize));
   DCHECK_EQ(data_space_footprint * kCodeAndDataCapacityDivider, new_footprint);
   mspace_set_footprint_limit(data_mspace_, data_space_footprint);
   if (HasCodeMapping()) {

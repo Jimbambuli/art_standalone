@@ -27,13 +27,15 @@ static constexpr size_t kVRegSize = 4;
 // Returns whether the given memory offset can be used for generating
 // an implicit null check.
 static inline bool CanDoImplicitNullCheckOn(uintptr_t offset) {
-  return offset < kPageSize;
+  return offset < gPageSize;
 }
 
 // Required object alignment
 static constexpr size_t kObjectAlignmentShift = 3;
 static constexpr size_t kObjectAlignment = 1u << kObjectAlignmentShift;
-static constexpr size_t kLargeObjectAlignment = kPageSize;
+// Granularity of the large object bitmap: large objects are aligned to the page size, which is at
+// least kMinPageSize.
+static constexpr size_t kLargeObjectAlignment = kMinPageSize;
 
 // Garbage collector constants.
 static constexpr bool kMovingCollector = true;

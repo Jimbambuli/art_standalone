@@ -59,9 +59,9 @@ ImageHeader::ImageHeader(uint32_t image_reservation_size,
     boot_image_size_(boot_image_size),
     image_roots_(image_roots),
     pointer_size_(pointer_size) {
-  CHECK_EQ(image_begin, RoundUp(image_begin, kPageSize));
-  CHECK_EQ(oat_file_begin, RoundUp(oat_file_begin, kPageSize));
-  CHECK_EQ(oat_data_begin, RoundUp(oat_data_begin, kPageSize));
+  CHECK_EQ(image_begin, RoundUp(image_begin, kElfSegmentAlignment));
+  CHECK_EQ(oat_file_begin, RoundUp(oat_file_begin, kElfSegmentAlignment));
+  CHECK_EQ(oat_data_begin, RoundUp(oat_data_begin, kElfSegmentAlignment));
   CHECK_LT(image_roots, oat_file_begin);
   CHECK_LE(oat_file_begin, oat_data_begin);
   CHECK_LT(oat_data_begin, oat_data_end);
@@ -73,7 +73,7 @@ ImageHeader::ImageHeader(uint32_t image_reservation_size,
 }
 
 void ImageHeader::RelocateImage(int64_t delta) {
-  CHECK_ALIGNED(delta, kPageSize) << " patch delta must be page aligned";
+  CHECK_ALIGNED_PARAM(delta, gPageSize) << " patch delta must be page aligned";
   oat_file_begin_ += delta;
   oat_data_begin_ += delta;
   oat_data_end_ += delta;
@@ -100,7 +100,7 @@ bool ImageHeader::IsValid() const {
   if (memcmp(version_, kImageVersion, sizeof(kImageVersion)) != 0) {
     return false;
   }
-  if (!IsAligned<kPageSize>(image_reservation_size_)) {
+  if (!IsAligned<kElfSegmentAlignment>(image_reservation_size_)) {
     return false;
   }
   // Unsigned so wraparound is well defined.

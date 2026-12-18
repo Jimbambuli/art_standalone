@@ -45,7 +45,7 @@ ThreadPoolWorker::ThreadPoolWorker(ThreadPool* thread_pool, const std::string& n
     : thread_pool_(thread_pool),
       name_(name) {
   // Add an inaccessible page to catch stack overflow.
-  stack_size += kPageSize;
+  stack_size += gPageSize;
   std::string error_msg;
   stack_ = MemMap::MapAnonymous(name.c_str(),
                                 stack_size,
@@ -53,11 +53,11 @@ ThreadPoolWorker::ThreadPoolWorker(ThreadPool* thread_pool, const std::string& n
                                 /*low_4gb=*/ false,
                                 &error_msg);
   CHECK(stack_.IsValid()) << error_msg;
-  CHECK_ALIGNED(stack_.Begin(), kPageSize);
+  CHECK_ALIGNED_PARAM(stack_.Begin(), gPageSize);
   CheckedCall(mprotect,
               "mprotect bottom page of thread pool worker stack",
               stack_.Begin(),
-              kPageSize,
+              gPageSize,
               PROT_NONE);
   const char* reason = "new thread pool worker thread";
   pthread_attr_t attr;

@@ -289,7 +289,7 @@ class CodeRangeCache final {
         continue;  // Skip anything other than code pages
       }
       uintptr_t start = info->dlpi_addr + phdr.p_vaddr;
-      const uintptr_t limit = art::RoundUp(start + phdr.p_memsz, art::kPageSize);
+      const uintptr_t limit = art::RoundUp(start + phdr.p_memsz, art::gPageSize);
       SharedObjectKind kind = GetKind(info->dlpi_name, start, limit);
       art::MemoryTypeRange<SharedObjectKind> range{start, limit, kind};
       if (!builder->Add(range)) {
