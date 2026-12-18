@@ -1063,6 +1063,25 @@ public class WolfSSLSocket extends SSLSocket {
     }
 
     /**
+     * Returns the session being negotiated while the handshake runs (as
+     * WolfSSLEngine.getHandshakeSession()), else null. An
+     * X509ExtendedTrustManager asks for it when it checks the peer.
+     *
+     * @return the handshake session, or null outside a handshake
+     */
+    @Override
+    public SSLSession getHandshakeSession() {
+
+        WolfSSLDebug.log(getClass(), WolfSSLDebug.INFO,
+            "entered getHandshakeSession()");
+
+        if (!this.handshakeInitCalled || this.handshakeComplete) {
+            return null;
+        }
+        return EngineHelper.getSession();
+    }
+
+    /**
      * Registers a HandshakeCompletedListener with this SSLSocket.
      *
      * The handshake completed listener will be notified when the SSL/TLS

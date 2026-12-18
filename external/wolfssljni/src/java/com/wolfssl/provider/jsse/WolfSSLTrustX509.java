@@ -32,6 +32,13 @@ import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.net.Socket;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.X509ExtendedTrustManager;
 import javax.net.ssl.X509TrustManager;
 import javax.security.auth.x500.X500Principal;
 
@@ -43,11 +50,14 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * wolfSSL implementation of X509TrustManager
+ * wolfSSL implementation of X509TrustManager. An X509ExtendedTrustManager like
+ * Android's default trust manager (Conscrypt TrustManagerImpl): apps cast it
+ * to that and call the variants with a Socket or SSLEngine.
  *
  * @author wolfSSL
  */
-public class WolfSSLTrustX509 implements X509TrustManager {
+public class WolfSSLTrustX509 extends X509ExtendedTrustManager
+    implements X509TrustManager {
     private KeyStore store = null;
 
     /**
@@ -464,6 +474,112 @@ public class WolfSSLTrustX509 implements X509TrustManager {
             "entered checkServerTrusted()");
 
         return certManagerVerify(certs, type, true);
+    }
+
+    /**
+     * Conscrypt TrustManagerImpl.checkServerTrusted(chain, ocspData,
+     * tlsSctData, authType, hostname), which X509TrustManagerExtensions
+     * calls: wolfJSSE checks neither OCSP data nor SCTs given this way.
+     */
+    public List<X509Certificate> checkServerTrusted(X509Certificate[] certs,
+        byte[] ocspData, byte[] tlsSctData, String type, String host)
+        throws CertificateException {
+
+        return certManagerVerify(certs, type, true);
+    }
+
+    /* Conscrypt TrustManagerImpl.getHandshakeSessionOrThrow() */
+    private static SSLSession getHandshakeSessionOrThrow(SSLSession session)
+        throws CertificateException {
+
+        if (session == null) {
+            throw new CertificateException(
+                "Not in handshake; no session available");
+        }
+        return session;
+    }
+
+    /* Conscrypt TrustManagerImpl.checkTrusted(certs, authType, session,
+     * parameters, clientAuth): with the endpoint identification algorithm
+     * HTTPS a server certificate has to match the peer host, checked by
+     * the default HostnameVerifier (Platform.getDefaultHostnameVerifier()) */
+    private void checkTrusted(X509Certificate[] certs, String type,
+        SSLSession session, SSLParameters parameters, boolean clientAuth)
+        throws CertificateException {
+
+        if (!clientAuth && session != null && parameters != null &&
+            "HTTPS".equalsIgnoreCase(
+                parameters.getEndpointIdentificationAlgorithm())) {
+            if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(
+                    session.getPeerHost(), session)) {
+                throw new CertificateException(
+                    "No subjectAltNames on the certificate match");
+            }
+        }
+        certManagerVerify(certs, type, false);
+    }
+
+    private void checkTrusted(X509Certificate[] certs, String type,
+        Socket socket, boolean clientAuth) throws CertificateException {
+
+        SSLSession session = null;
+        SSLParameters parameters = null;
+        if (socket instanceof SSLSocket) {
+            SSLSocket sslSocket = (SSLSocket)socket;
+            session = getHandshakeSessionOrThrow(
+                sslSocket.getHandshakeSession());
+            parameters = sslSocket.getSSLParameters();
+        }
+        checkTrusted(certs, type, session, parameters, clientAuth);
+    }
+
+    private void checkTrusted(X509Certificate[] certs, String type,
+        SSLEngine engine, boolean clientAuth) throws CertificateException {
+
+        SSLSession session = getHandshakeSessionOrThrow(
+            engine.getHandshakeSession());
+        checkTrusted(certs, type, session, engine.getSSLParameters(),
+            clientAuth);
+    }
+
+    @Override
+    public void checkClientTrusted(X509Certificate[] certs, String type,
+        Socket socket) throws CertificateException {
+
+        WolfSSLDebug.log(getClass(), WolfSSLDebug.INFO,
+            "entered checkClientTrusted(Socket)");
+
+        checkTrusted(certs, type, socket, true);
+    }
+
+    @Override
+    public void checkClientTrusted(X509Certificate[] certs, String type,
+        SSLEngine engine) throws CertificateException {
+
+        WolfSSLDebug.log(getClass(), WolfSSLDebug.INFO,
+            "entered checkClientTrusted(SSLEngine)");
+
+        checkTrusted(certs, type, engine, true);
+    }
+
+    @Override
+    public void checkServerTrusted(X509Certificate[] certs, String type,
+        Socket socket) throws CertificateException {
+
+        WolfSSLDebug.log(getClass(), WolfSSLDebug.INFO,
+            "entered checkServerTrusted(Socket)");
+
+        checkTrusted(certs, type, socket, false);
+    }
+
+    @Override
+    public void checkServerTrusted(X509Certificate[] certs, String type,
+        SSLEngine engine) throws CertificateException {
+
+        WolfSSLDebug.log(getClass(), WolfSSLDebug.INFO,
+            "entered checkServerTrusted(SSLEngine)");
+
+        checkTrusted(certs, type, engine, false);
     }
 
     @Override
