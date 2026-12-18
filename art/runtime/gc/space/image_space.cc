@@ -931,10 +931,15 @@ class ImageSpace::Loader {
     TimingLogger::ScopedTiming timing("MapImageFile", logger);
     std::string temp_error_msg;
     const bool is_compressed = image_header.HasCompressedBlock();
+    // The reserved memory size is aligned up to kElfSegmentAlignment to ensure
+    // that the next reserved area will be aligned to the value.
+    const size_t image_map_size = kPageSizeAgnostic
+        ? RoundUp(image_header.GetImageSize(), kElfSegmentAlignment)
+        : image_header.GetImageSize();
     if (!is_compressed) {
       uint8_t* address = (image_reservation != nullptr) ? image_reservation->Begin() : nullptr;
       return MemMap::MapFileAtAddress(address,
-                                      image_header.GetImageSize(),
+                                      image_map_size,
                                       PROT_READ | PROT_WRITE,
                                       MAP_PRIVATE,
                                       fd,
@@ -948,7 +953,7 @@ class ImageSpace::Loader {
 
     // Reserve output and decompress into it.
     MemMap map = MemMap::MapAnonymous(image_location,
-                                      image_header.GetImageSize(),
+                                      image_map_size,
                                       PROT_READ | PROT_WRITE,
                                       /*low_4gb=*/ true,
                                       image_reservation,
