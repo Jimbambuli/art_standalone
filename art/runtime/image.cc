@@ -73,7 +73,7 @@ ImageHeader::ImageHeader(uint32_t image_reservation_size,
 }
 
 void ImageHeader::RelocateImage(int64_t delta) {
-  CHECK_ALIGNED_PARAM(delta, gPageSize) << " patch delta must be page aligned";
+  CHECK_ALIGNED(delta, kElfSegmentAlignment) << " patch delta must be Elf segment aligned";
   oat_file_begin_ += delta;
   oat_data_begin_ += delta;
   oat_data_end_ += delta;
